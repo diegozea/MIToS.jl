@@ -6,6 +6,7 @@
     @test SIFTS._sifts_url("PDB_00002VQC", "ftp") ==
           "https://ftp.ebi.ac.uk/pub/databases/msd/sifts/split_xml/vq/2vqc.xml.gz"
     @test_throws ArgumentError downloadsifts("pdb_00011a7y")
+    @test SIFTS._sifts_filename("2VQC") == "2vqc.xml.gz"
 
     legacy_file = joinpath(DATA, "2vqc.xml.gz")
     reference = siftsmapping(legacy_file, dbPDB, "2vqc", dbUniProt, "P20220", chain = "A")
@@ -65,10 +66,21 @@
                 @test isempty(siftsmapping(path, dbPDB, "2vqc", dbUniProt, "P20220"))
             end
         end
+        # The Kelvin sign lowercases to ASCII k, but is invalid in PDB IDs.
+        write(path, replace(xml, "2vqc" => "2vqk"))
+        @test siftsmapping(path, dbPDB, "2vqk", dbUniProt, "P20220", chain = "A") ==
+              reference
+        for code in ["2vqK", "pdb_00002vqK"]
+            @test isempty(siftsmapping(path, dbPDB, code, dbUniProt, "P20220"))
+        end
         cd(dir) do
+            # A SIFTS download must not overwrite the corresponding PDBML file.
+            pdbml = PDB._pdb_download_name("PDB_00002VQC", PDBML)
+            touch(pdbml)
             for source in ["ftp", "https"]
                 filename = downloadsifts("PDB_00002VQC", source = source)
-                @test filename == "pdb_00002vqc.xml.gz"
+                @test filename == "pdb_00002vqc.sifts.xml.gz"
+                @test filesize(pdbml) == 0
                 mapping = siftsmapping(
                     filename,
                     dbPDB,

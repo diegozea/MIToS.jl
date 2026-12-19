@@ -155,8 +155,9 @@ siftsfile = downloadsifts("1IVO")
 
 Legacy IDs and their extended aliases can be used in either case:
 `downloadsifts("PDB_00001IVO")` downloads the remote `1ivo.xml.gz` file and saves it
-as `pdb_00001ivo.xml.gz` by default. This applies to both `source = "ftp"` (HTTPS
-FTP mirror) and `source = "https"` (PDBe).
+as `pdb_00001ivo.sifts.xml.gz` by default. The `.sifts` suffix keeps the file separate
+from the PDBML download `pdb_00001ivo.xml.gz`. This applies to both `source = "ftp"`
+(HTTPS FTP mirror) and `source = "https"` (PDBe).
 
 The [SIFTS download documentation](https://www.ebi.ac.uk/pdbe/docs/sifts/quick.html)
 still specifies legacy paths. On October 4, 2026, the FTP mirror served

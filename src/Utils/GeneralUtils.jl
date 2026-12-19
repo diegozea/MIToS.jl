@@ -199,8 +199,10 @@ end
 
 # A comparison key for PDB cross-references; leave identifiers stored in files intact.
 function _pdbcode_key(pdbcode::AbstractString)
+    # Validate before lowercasing so Unicode lookalikes cannot become ASCII aliases.
+    check_pdbcode(pdbcode) || return pdbcode
     code = lowercase(pdbcode)
-    length(code) == 4 && check_pdbcode(code) ? "pdb_0000" * code : code
+    length(code) == 4 ? "pdb_0000" * code : code
 end
 
 """

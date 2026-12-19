@@ -25,6 +25,9 @@ function _sifts_url(pdbcode::AbstractString, source::AbstractString)
     end
 end
 
+_sifts_filename(pdbcode::AbstractString) =
+    lowercase(pdbcode) * (length(pdbcode) == 4 ? ".xml.gz" : ".sifts.xml.gz")
+
 """
     downloadsifts(pdbcode::AbstractString; filename::AbstractString, source::AbstractString="ftp")
 
@@ -36,13 +39,14 @@ mirror at `https://ftp.ebi.ac.uk/pub/databases/msd/sifts/split_xml/`.
 Alternatively, you can choose `"https"` as the `source` to download directly from the
 EBI PDBe server at https://www.ebi.ac.uk/pdbe/files/sifts/.
 Legacy IDs and their extended aliases are accepted in either case. The remote SIFTS
-XML services still use legacy IDs: `pdb_00001abc` downloads `1abc.xml.gz`, while keeping
-`pdb_00001abc.xml.gz` as the default local filename. An extended-only ID raises
-`ArgumentError` because no SIFTS XML endpoint for these IDs is currently documented.
+XML services still use legacy IDs. For `pdb_00001abc`, the remote file `1abc.xml.gz` is
+saved as `pdb_00001abc.sifts.xml.gz` to keep it separate from the PDBML file.
+An extended-only ID raises `ArgumentError` because no SIFTS XML endpoint for these
+IDs is currently documented.
 """
 function downloadsifts(
     pdbcode::AbstractString;
-    filename::AbstractString = "$(lowercase(pdbcode)).xml.gz",
+    filename::AbstractString = _sifts_filename(pdbcode),
     source::AbstractString = "ftp",
 )
     @assert endswith(filename, ".xml.gz") "filename must end with .xml.gz"
