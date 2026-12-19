@@ -221,11 +221,15 @@ function _named_matrix(data::AbstractMatrix, alphabet::ResidueAlphabet)
     NamedArray(Matrix{Float64}(data), (row_dict, col_dict), ("Res", "Col"))
 end
 
+_profile_column_names(data) = columnnames(data)
+_profile_column_names(data::NamedArray) = String[string(label) for label in names(data, 2)]
+
 function _named_matrix(data::NamedArray{T,2}, alphabet::ResidueAlphabet) where {T}
     _check_profile_names(data, alphabet)
+    # Use the alphabet's String keys even if the matching input labels are SubStrings.
     NamedArray(
         Matrix{Float64}(getarray(data)),
-        (names(data, 1), string.(names(data, 2))),
+        (names(alphabet), _profile_column_names(data)),
         Tuple(dimnames(data)),
     )
 end
@@ -343,7 +347,7 @@ end
 # Background Collection
 # ---------------------
 
-function _collect_background(background::AbstractArray, alphabet::ResidueAlphabet)
+function _log_background(background::AbstractArray, alphabet::ResidueAlphabet)
     values = _gettablearray(background)
     n_values = length(values)
     n_ab = length(alphabet)
@@ -360,39 +364,42 @@ function _collect_background(background::AbstractArray, alphabet::ResidueAlphabe
         value = Float64(val)
         isfinite(value) ||
             throw(DomainError(value, "Background values must be finite Float64 values."))
-        value ≥ 0 || throw(
-            DomainError(value, "Background values must be nonnegative Float64 values."),
-        )
+        val ≥ 0 ||
+            throw(DomainError(val, "Background values must be nonnegative Float64 values."))
         vector[i] = value
         total += value
     end
     if !(total > 0)
         throw(DomainError(total, "Background distribution must have positive sum."))
     end
+    scale = 1.0
     if isinf(total)
-        vector ./= maximum(vector)
-        total = sum(vector)
+        scale = maximum(vector)
+        total = sum(x -> x / scale, vector)
     end
-    if total != 1.0
-        vector ./= total
+    for i in eachindex(vector)
+        x = vector[i]
+        q = (x / scale) / total
+        # A positive weight can underflow during normalization even when its log is finite.
+        vector[i] = q < floatmin(Float64) ? log(x) - log(scale) - log(total) : log(q)
     end
     vector
 end
 
-function _collect_background(
+function _log_background(
     background::Union{ContingencyTable,Probabilities,Frequencies},
     alphabet::ResidueAlphabet,
 )
     names(getalphabet(background)) == names(alphabet) || throw(
         ArgumentError("Background alphabet must match the profile alphabet in order."),
     )
-    _collect_background(gettable(background), alphabet)
+    _log_background(gettable(background), alphabet)
 end
 
-function _collect_background(background::NamedArray, alphabet::ResidueAlphabet)
+function _log_background(background::NamedArray, alphabet::ResidueAlphabet)
     ndims(background) == 1 && names(background, 1) == names(alphabet) ||
         throw(ArgumentError("Named backgrounds must be vectors in profile alphabet order."))
-    _collect_background(getarray(background), alphabet)
+    _log_background(getarray(background), alphabet)
 end
 
 # Frequencies
@@ -444,7 +451,7 @@ function _position_frequency_matrix(
         throw(DomainError(frequencies, "Profile counts must be finite and nonnegative."))
 
     row_dict = copy(getnamedict(alphabet))
-    col_names = columnnames(msa)
+    col_names = _profile_column_names(msa)
     col_dict = OrderedDict{String,Int}(col_names[i] => i for i = 1:ncols)
     NamedArray(frequencies, (row_dict, col_dict), ("Res", "Col"))
 end
@@ -642,22 +649,16 @@ function position_specific_scoring_matrix(
 )
     base = _checked_log_base(base)
 
-    q = _collect_background(background, ppm.alphabet)
+    log_q = _log_background(background, ppm.alphabet)
     table = deepcopy(ppm.table)
     X = getarray(table)
     nrows = size(X, 1)
     ncols = size(X, 2)
     invlogbase = base === ℯ ? 1.0 : inv(log(base))
 
-    for j = 1:ncols
-        for i = 1:nrows
-            p = @inbounds X[i, j]
-            qi = @inbounds q[i]
-            # Avoid overflow of p / q for finite, nonzero probabilities. Subtraction
-            # retains the intended IEEE results for zeros, including 0/0 -> NaN.
-            log_odds = log(p) - log(qi)
-            @inbounds X[i, j] = log_odds * invlogbase
-        end
+    # Subtract logs to avoid overflow of p / q while retaining IEEE results for zeros.
+    @inbounds for j = 1:ncols, i = 1:nrows
+        X[i, j] = (log(X[i, j]) - log_q[i]) * invlogbase
     end
 
     PositionSpecificScoringMatrix(table, ppm.alphabet, _convert_base(base))

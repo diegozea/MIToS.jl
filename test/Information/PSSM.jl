@@ -474,6 +474,11 @@ using StatsBase
                 alphabet = alphabet,
                 background = background,
             )
+            # Validate the sign before conversion to Float64 rounds the weight to -0.0.
+            @test_throws DomainError position_specific_scoring_matrix(
+                msa;
+                background = [-big"1e-1000"; ones(19)],
+            )
         end
     end
 
@@ -637,6 +642,14 @@ using StatsBase
         result = position_specific_scoring_matrix(msa; background = background)
         @test isfinite(result["A", 1])
         @test result["A", 1] ≈ -log(tiny)
+        # Normalization can underflow a positive weight even when the log odds are finite.
+        for weight in (2.0, floatmax(Float64))
+            result = position_specific_scoring_matrix(
+                msa;
+                background = [tiny; weight; weight; zeros(17)],
+            )
+            @test result["A", 1] ≈ log(2) + log(weight) - log(tiny)
+        end
         ppm = position_specific_probability_matrix(
             PositionFrequencyMatrix(fill(floatmax(Float64), 20, 1), alphabet),
         )
@@ -703,8 +716,13 @@ using StatsBase
                 @test_throws BoundsError setindex!(profile, 1, GAP, 1)
             end
         end
-        named =
-            NamedArray(ones(Float32, 20, 2), (names(alphabet), [10, 20]), ("Res", "Pos"))
+        # Preserve numeric position labels even when the sequence names are integers.
+        labeled = NamedArray(Matrix(msa), ([1, 2], [10, 20]), ("Seq", "Col"))
+        @test names(position_frequency_matrix(labeled).table, 2) == ["10", "20"]
+
+        # Labels read from a delimited header are often SubStrings.
+        rows = split(join(names(alphabet), " "))
+        named = NamedArray(ones(Float32, 20, 2), (rows, [10, 20]), ("Res", "Pos"))
         for constructor in (
             PositionFrequencyMatrix,
             PositionSpecificProbabilityMatrix,
