@@ -83,11 +83,32 @@ end
         @test tm_score(reference, model; Ltarget = 50, local_search = false) ≈ expected
         @test gdt_per_cutoff(reference, model; cutoffs = [2, 2], local_search = false) ==
               Dict(2.0 => 100.0)
-        @test isempty(gdt_per_cutoff(reference, model; cutoffs = ()))
+        empty_scores = gdt_per_cutoff(reference, model; cutoffs = ())
+        @test empty_scores isa Dict{Float64,Float64}
+        @test isempty(empty_scores)
         for L in (1, 2, 3, 14, 15, 21, 22, 50)
             @test PDB._tm_d0(L) ≈ max(0.5, 1.24 * cbrt(Float64(L) - 15) - 1.8)
         end
         @test tm_score(reference[1:1], reference[1:1]; Ltarget = UInt(1)) ≈ 1.0
+    end
+
+    @testset "Inclusive GDT cutoffs after rotation" begin
+        # A 3-4-5 rotation takes the model's axes back to y and z. All four
+        # radii (25 and 15 Å) differ by exactly 1 Å from the reference.
+        target = ca_residues([0.0 24 0; 0 -24 0; 0 0 14; 0 0 -14])
+        rotated = ca_residues([0.0 15 -20; 0 -15 20; 0 12 9; 0 -12 -9])
+        @test gdt_ts(target, rotated) == 100.0
+        @test gdt_ha(target, rotated) == 75.0
+        below = 1.0 - 1.0e-12
+        scores = gdt_per_cutoff(
+            target,
+            rotated;
+            cutoffs = (below, 1.0),
+            local_search = false,
+            Ltarget = big(4),
+        )
+        @test scores isa Dict{Float64,Float64}
+        @test scores == Dict(below => 0.0, 1.0 => 100.0)
     end
 
     @testset "Reference normalization and supplied correspondence" begin

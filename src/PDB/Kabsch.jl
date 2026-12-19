@@ -447,7 +447,8 @@ end
 Approximate the Global Distance Test (GDT) percentages between protein residues `A`
 (reference) and `B` (model). Return a `Dict{Float64,Float64}` mapping each distance
 cutoff in Å to `100 * N / Ltarget`, where `N` is the largest number of Cα pairs found
-within that cutoff (inclusive). Each cutoff can use a different superposition.
+within that cutoff (inclusive). A relative tolerance of `64 * eps(Float64)` allows for
+roundoff in the fit. Each cutoff can use a different superposition.
 
 `matches` iterates over one-to-one index pairs `(i, j)` in `A` and `B`. By default,
 positions up to the shorter vector are paired; no sequence alignment or matching by
@@ -493,14 +494,18 @@ function gdt_per_cutoff(
     n = size(ACα, 1)
     fragments = _fragment_windows(n, window_sizes)
     if n == 0 || isempty(cutoffs_vec)
-        return Dict(c => 0.0 for c in cutoffs_vec)
+        return Dict{Float64,Float64}(c => 0.0 for c in cutoffs_vec)
     end
     if !local_search
         fragments = [1:n]
     end
+    # Use the same roundoff allowance for counting and refitting, preserving the keys.
+    limits = cutoffs_vec .* (1 + 64 * eps(Float64))
     best_counts =
-        _best_counts(ACα, BCα, fragments, cutoffs_vec, local_search ? max_iterations : 0)
-    return Dict(c => 100.0 * best_counts[k] / Ltarget for (k, c) in enumerate(cutoffs_vec))
+        _best_counts(ACα, BCα, fragments, limits, local_search ? max_iterations : 0)
+    return Dict{Float64,Float64}(
+        c => 100.0 * best_counts[k] / Ltarget for (k, c) in enumerate(cutoffs_vec)
+    )
 end
 
 """
