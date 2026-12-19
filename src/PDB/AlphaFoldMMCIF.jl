@@ -198,6 +198,19 @@ function alphafold_mmcifdict(
     end
 
     mmcif = _pdbresidues_to_mmcifdict(template_residues; label = true)
+    # PDB writes charges as 1+ or 1-, but mmCIF requires signed integers.
+    # BioStructures can also preserve fixed-width blanks for absent PDB fields.
+    charges = mmcif["_atom_site.pdbx_formal_charge"]
+    alt_ids = mmcif["_atom_site.label_alt_id"]
+    for i in eachindex(charges, alt_ids)
+        if isempty(strip(charges[i]))
+            charges[i] = "?"
+        elseif occursin(r"^[0-9][+-]\z", charges[i])
+            charges[i] = reverse(charges[i])
+        end
+        isempty(strip(alt_ids[i])) && (alt_ids[i] = ".")
+    end
+
     for field in ("asym_id", "comp_id", "atom_id")
         mmcif["_atom_site.auth_$field"] = copy(mmcif["_atom_site.label_$field"])
     end

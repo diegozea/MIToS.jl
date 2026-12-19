@@ -76,6 +76,25 @@
         @test residues == original
     end
 
+    @testset "PDB charges and blank atom fields" begin
+        # Both readers should produce signed mmCIF integers and missing-value markers,
+        # even when BioStructures preserves the fixed-width blanks from the PDB file.
+        synthetic = """
+        ATOM      1  N   ALA A   1       1.000   2.000   3.000  1.00 10.00           N1+
+        ATOM      2  CA  ALA A   1       2.000   2.000   3.000  1.00 10.00           C
+        ATOM      3  O   ALA A   1       3.000   2.000   3.000  1.00 10.00           O1-
+        """
+        pdb = parse_file(IOBuffer(synthetic), PDBFile)
+        structure = BioStructures.read(IOBuffer(synthetic), BioStructures.PDBFormat)
+        for source in (pdb, convert(Vector{PDBResidue}, structure))
+            io = IOBuffer()
+            BioStructures.writemmcif(io, template(source))
+            output = BioStructures.MMCIFDict(IOBuffer(take!(io)))
+            @test output["_atom_site.pdbx_formal_charge"] == ["+1", "?", "-1"]
+            @test output["_atom_site.label_alt_id"] == [".", ".", "."]
+        end
+    end
+
     @testset "Model selection" begin
         models = vcat(residues, [residue("1"; model = "2", name = "MET")])
         @test_throws ArgumentError template(models)
