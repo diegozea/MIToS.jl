@@ -1,5 +1,3 @@
-using CodecZlib: GzipCompressor, transcode
-
 @testset "Duplicate sequence identifiers" begin
     output_types = (
         AnnotatedMultipleSequenceAlignment,
@@ -206,10 +204,13 @@ using CodecZlib: GzipCompressor, transcode
                     @test read_file(path, format, T; fail_on_duplicate_seqnames = true) ==
                           parse_file(valid, format, T)
 
-                    # Duplicate state must reset for each alignment in the same file.
-                    write_fixture(valid * valid)
+                    # Indented headers still separate alignments. Neither the header
+                    # nor a repeated name after a whitespace-only line is a duplicate.
+                    wrapped = header * block * " \t\n" * block * ending
+                    write_fixture("  " * valid * "\t" * wrapped)
                     msas = eachmsa(path, format, T; fail_on_duplicate_seqnames = true)
-                    @test length(collect(msas)) == 2
+                    expected = parse_file(valid, format, T)
+                    @test collect(msas) == [expected, expected]
                     @test !isopen(msas)
 
                     # Validation stays lazy and an error closes the iterator's stream.

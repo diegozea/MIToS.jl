@@ -9,10 +9,16 @@ _msa_header(::Type{Stockholm}) = r"^# STOCKHOLM 1\.0$"
 # reassemble the fragments and to key per‑sequence annotations. An example of
 # file with multiple blocks is at test/data/clustalo-I20240512-trunc.aln-stockholm
 
-@inline function _fill_with_sequence_line!(IDS, SEQS, line)
-    if !startswith(line, '#') && !startswith(line, "//")
+@inline function _fill_with_sequence_line!(IDS, SEQS, line, block_ids)
+    # Headers accepted by hasnextmsa may have leading whitespace.
+    stripped = lstrip(line)
+    if isempty(stripped)
+        # A blank line separates blocks. Names can recur in later blocks.
+        isnothing(block_ids) || empty!(block_ids)
+    elseif !startswith(stripped, '#') && !startswith(line, "//")
         words = get_n_words(line, 2)
         @inbounds id = words[1]
+        isnothing(block_ids) || _check_unique_seqname!(block_ids, id)
         if id in IDS
             # It's useful when sequences are split into several lines
             # It can be a problem with duplicated IDs
@@ -25,7 +31,7 @@ _msa_header(::Type{Stockholm}) = r"^# STOCKHOLM 1\.0$"
     end
 end
 
-function _fill_with_line!(IDS, SEQS, GF, GS, GC, GR, line)
+function _fill_with_line!(IDS, SEQS, GF, GS, GC, GR, line, block_ids)
     if startswith(line, "#=GF")
         words = get_n_words(line, 3)
         _append_with_separator!(GF, words[2], words[3], "\n")
@@ -39,27 +45,11 @@ function _fill_with_line!(IDS, SEQS, GF, GS, GC, GR, line)
         words = get_n_words(line, 4)
         _append_with_separator!(GR, (words[2], words[3]), words[4])
     else
-        _fill_with_sequence_line!(IDS, SEQS, line)
+        _fill_with_sequence_line!(IDS, SEQS, line, block_ids)
     end
 end
 
-"""
-Check sequence names within each blank-line-separated Stockholm block. Annotation lines
-do not introduce sequences or end a block; names may recur in later blocks.
-"""
-function _check_stockholm_seqname!(block_ids::Set{String}, line)
-    if isempty(line)
-        empty!(block_ids)
-    elseif !startswith(line, '#') && !startswith(line, "//")
-        _check_unique_seqname!(block_ids, get_n_words(line, 2)[1])
-    end
-    nothing
-end
-
-function _pre_readstockholm(
-    io::Union{IO,AbstractString};
-    fail_on_duplicate_seqnames::Bool = false,
-)
+function _pre_readstockholm(io::IO; fail_on_duplicate_seqnames::Bool = false)
     IDS = OrderedSet{String}()
     SEQS = String[]
     GF = OrderedDict{String,String}()
@@ -68,11 +58,10 @@ function _pre_readstockholm(
     GR = Dict{Tuple{String,String},String}()
     block_ids = fail_on_duplicate_seqnames ? Set{String}() : nothing
 
-    @inbounds for line in lineiterator(io)
-        fail_on_duplicate_seqnames && _check_stockholm_seqname!(block_ids, line)
-        isempty(line) && continue
+    @inbounds while !eof(io)
+        line = chomp(_read_msa_line(io))
         startswith(line, "//") && break
-        _fill_with_line!(IDS, SEQS, GF, GS, GC, GR, line)
+        _fill_with_line!(IDS, SEQS, GF, GS, GC, GR, line, block_ids)
     end
 
     GF = sizehint!(GF, length(GF))
@@ -82,18 +71,14 @@ function _pre_readstockholm(
     (IDS, SEQS, GF, GS, GC, GR)
 end
 
-function _pre_readstockholm_sequences(
-    io::Union{IO,AbstractString};
-    fail_on_duplicate_seqnames::Bool = false,
-)
+function _pre_readstockholm_sequences(io::IO; fail_on_duplicate_seqnames::Bool = false)
     IDS = OrderedSet{String}()
     SEQS = String[]
     block_ids = fail_on_duplicate_seqnames ? Set{String}() : nothing
-    @inbounds for line in lineiterator(io)
-        fail_on_duplicate_seqnames && _check_stockholm_seqname!(block_ids, line)
-        isempty(line) && continue
+    @inbounds while !eof(io)
+        line = chomp(_read_msa_line(io))
         startswith(line, "//") && break
-        _fill_with_sequence_line!(IDS, SEQS, line)
+        _fill_with_sequence_line!(IDS, SEQS, line, block_ids)
     end
     (IDS, SEQS)
 end
@@ -104,6 +89,7 @@ function _load_sequences(
     create_annotations::Bool = false,
     fail_on_duplicate_seqnames::Bool = false,
 )
+    io = io isa AbstractString ? IOBuffer(io) : io
     if create_annotations
         IDS, SEQS, GF, GS, GC, GR =
             _pre_readstockholm(io; fail_on_duplicate_seqnames = fail_on_duplicate_seqnames)
@@ -115,8 +101,7 @@ function _load_sequences(
         )
         annot = Annotations()
     end
-    # Leave the next header unread; nothing means that has_next has not been checked.
-    return collect(IDS), SEQS, annot, nothing
+    return collect(IDS), SEQS, annot
 end
 
 # Print Pfam
