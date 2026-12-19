@@ -179,6 +179,9 @@ function _mappairfreq!(
     plm
 end
 
+# The pair count can fit in a 32-bit Int while its product with the chunk index does not.
+_pair_chunk_end(chunk, npairs, nchunks) = Int(div(widemul(chunk, npairs), nchunks))
+
 function _mappairfreq_threaded!(
     f::Function,
     res_list::Vector{V},
@@ -201,8 +204,8 @@ function _mappairfreq_threaded!(
     tables = [chunk == nchunks ? table : deepcopy(table) for chunk = 1:nchunks]
     Threads.@threads for chunk = 1:nchunks
         local_table = tables[chunk]
-        first = div((chunk - 1) * npairs, nchunks) + 1
-        last = div(chunk * npairs, nchunks)
+        first = _pair_chunk_end(chunk - 1, npairs, nchunks) + 1
+        last = _pair_chunk_end(chunk, npairs, nchunks)
 
         # Split the packed upper triangle by pair count, not by rows, whose
         # lengths decrease. Locate the first pair once per chunk.

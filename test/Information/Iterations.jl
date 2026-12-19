@@ -171,6 +171,11 @@
     end
 
     @testset "Threaded pair boundaries and nonfinite scores" begin
+        # Check the final 32-bit chunk without allocating the 16,384-column result.
+        npairs = Int32(lengthlist(16_384, true))
+        nchunks = Int32(16)
+        @test Information._pair_chunk_end(nchunks, npairs, nchunks) == npairs
+
         for nseq in (0, 5), ncol in (0, 1, 2, 3, 4, 7, 11), usediagonal in (false, true)
             msa = rand(Random.MersenneTwister(ncol), res"ARND-", nseq, ncol)
             table = Frequencies(ContingencyTable(Float64, Val{2}, UngappedAlphabet()))
