@@ -244,7 +244,7 @@ end
         table = NamedArray(
             zeros($T, dimtable),
             @ntuple($N, k -> namedict), # (namedict, namedict, ...)
-            @ntuple($N, k -> string("Dim_", k))
+            @ntuple($N, k -> string("Dim_", k)),
         ) # ("Dim_1", "Dim_2", ...)
         marginals = NamedArray(
             zeros($T, n, $N),
