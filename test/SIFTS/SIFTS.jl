@@ -241,11 +241,19 @@ end
     @test_throws AssertionError downloadsifts(pdb, filename = "bad_name.txt")
     @test_throws ErrorException downloadsifts("2vqc_A")
 
-    filename_ftp = downloadsifts(pdb, filename = tempname() * ".xml.gz")
-    @test length(read_file(filename_ftp, SIFTSXML)) == length(mapping)
-
-    filename_https = downloadsifts(pdb, filename = tempname() * ".xml.gz", source = "https")
-    @test length(read_file(filename_https, SIFTSXML)) == length(mapping)
+    for source in ("ftp", "https")
+        filename = try
+            downloadsifts(pdb, filename = tempname() * ".xml.gz", source = source)
+        catch err
+            # A connection failure on one server should not prevent testing the other.
+            err isa Downloads.RequestError &&
+            (err.code in (7, 56) || err.response.status == 503) || rethrow()
+            @warn "SIFTS XML unavailable" source exception = err
+            @test_skip downloadsifts(pdb, source = source)
+            continue
+        end
+        @test length(read_file(filename, SIFTSXML)) == length(mapping)
+    end
 end
 
 @testset "Ensembl" begin

@@ -11,10 +11,10 @@ import BioStructures
 using Aqua
 using LinearAlgebra
 using Random
-using Downloads # EachMSA, IO, AlphaFoldDB
+using Downloads # EachMSA, IO, AlphaFoldDB, SIFTS, Summary
 using CodecZlib: GzipCompressor, transcode # EachMSA, Write
 using TranscodingStreams: NoopStream, TranscodingStream # EachMSA
-import GZip # EachMSA
+import GZip # EachMSA, Summary
 using OrderedCollections    # OrderedDict
 using Statistics            # mean
 using DelimitedFiles        # readdlm
