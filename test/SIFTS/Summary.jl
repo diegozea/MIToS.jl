@@ -35,7 +35,8 @@
                     @test length(data.colnames) >= 3 # Ensure at least 3 columns are present
                     @test size(data.table, 2) == length(data.colnames) # Ensure columns match
                     if db === dbEnsembl && isempty(data.table)
-                        # PDBe sometimes publishes only the release comment and header.
+                        # The 2026-12-13 SIFTS release has no Ensembl mappings.
+                        # Check the raw file so lost rows in the parser still fail.
                         header =
                             "PDB,CHAIN,SP_PRIMARY,GENE_ID,TRANSCRIPT_ID," *
                             "TRANSLATION_ID,EXON_ID"
@@ -43,6 +44,7 @@
                         lines = GZip.open(readlines, csv_file)
                         @test startswith(first(lines), "#")
                         @test lines[2:end] == [header]
+                        @test_broken size(data.table, 1) >= 5
                     else
                         @test size(data.table, 1) >= 5
                     end
