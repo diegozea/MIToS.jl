@@ -14,7 +14,7 @@ using Random
 using Downloads # EachMSA, IO, AlphaFoldDB
 using CodecZlib: GzipCompressor, transcode # EachMSA, DuplicateSequenceIDs, Write
 using TranscodingStreams: NoopStream, TranscodingStream # EachMSA
-import GZip # EachMSA
+import GZip # EachMSA, Summary
 using OrderedCollections    # OrderedDict
 using Statistics            # mean
 using DelimitedFiles        # readdlm
