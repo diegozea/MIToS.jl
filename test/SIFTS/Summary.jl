@@ -34,20 +34,32 @@
                     @test isa(data.table, Matrix{String})
                     @test length(data.colnames) >= 3 # Ensure at least 3 columns are present
                     @test size(data.table, 2) == length(data.colnames) # Ensure columns match
-                    if db === dbEnsembl && isempty(data.table)
-                        # The 2026-12-13 SIFTS release has no Ensembl mappings.
-                        # Check the raw file so lost rows in the parser still fail.
+                    if db === dbEnsembl
                         header =
                             "PDB,CHAIN,SP_PRIMARY,GENE_ID,TRANSCRIPT_ID," *
                             "TRANSLATION_ID,EXON_ID"
                         @test join(data.colnames, ',') == header
-                        lines = GZip.open(readlines, csv_file)
-                        @test startswith(first(lines), "#")
-                        @test lines[2:end] == [header]
-                        @test_broken size(data.table, 1) >= 5
-                    else
-                        @test size(data.table, 1) >= 5
+                        header_only = GZip.open(csv_file) do io
+                            @test startswith(readline(io; keep = false), "#")
+                            @test readline(io; keep = false) == header
+                            eof(io) && return true
+
+                            # Compare each row and catch any rows lost at the end.
+                            @test all(
+                                split(readline(io; keep = false), ',') == row for
+                                row in eachrow(data.table)
+                            )
+                            @test eof(io)
+                            return false
+                        end
+                        if header_only
+                            # The 2026-12-13 SIFTS release has no Ensembl mappings.
+                            @test isempty(data.table)
+                            @test_broken size(data.table, 1) >= 5
+                            continue
+                        end
                     end
+                    @test size(data.table, 1) >= 5
                 end
             end
         end
