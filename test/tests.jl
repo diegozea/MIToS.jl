@@ -11,7 +11,7 @@ import BioStructures
 using Aqua
 using LinearAlgebra
 using Random
-using Downloads # EachMSA, IO, AlphaFoldDB, SIFTS, Summary
+using Downloads # EachMSA, IO, AlphaFoldDB
 using CodecZlib: GzipCompressor, transcode # EachMSA, Write
 using TranscodingStreams: NoopStream, TranscodingStream # EachMSA
 import GZip # EachMSA, Summary

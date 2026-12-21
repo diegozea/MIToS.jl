@@ -20,18 +20,12 @@
     @testset "Downloading and parsing" begin
         mktempdir() do dir
             cd(dir) do
-                # Exercise the download and parser for each supported database.
+                # This is time consuming, but we need to ensure that downloadsifts and
+                # and read_file with SIFTSCSV work as expected for all supported databases.
                 for db in implemented_databases
-                    csv_file = try
-                        downloadsifts(db)
-                    catch err
-                        # The EBI mirror can refuse or reset connections, or return 503.
-                        err isa Downloads.RequestError &&
-                        (err.code in (7, 56) || err.response.status == 503) || rethrow()
-                        @warn "SIFTS summary unavailable" db exception = err
-                        @test_skip downloadsifts(db)
-                        continue
-                    end
+                    # Test Download
+                    csv_file = downloadsifts(db)
+                    # Test Parsing
                     data = read_file(csv_file, SIFTSCSV)
                     @test isa(data, NamedTuple)
                     @test haskey(data, :colnames)
