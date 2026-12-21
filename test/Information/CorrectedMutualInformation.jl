@@ -1,5 +1,8 @@
 @testset "CorrectedMutualInformation" begin
 
+    # Keep the shuffled samples reproducible when comparing Z-scores.
+    Random.seed!(42)
+
     Gaoetal2011 = joinpath(DATA, "Gaoetal2011.fasta")
 
     function gao11_buslje09(measure)
