@@ -53,8 +53,9 @@ function download_alphafold_structure(
 
     file_name = _extract_filename_from_url(model_url)
 
+    agent = "MIToS.jl/$(Base.pkgversion(@__MODULE__)) (+https://github.com/diegozea/MIToS.jl)"
     try
-        download_file(model_url, file_name)
+        download_file(model_url, file_name; headers = ["User-Agent" => agent])
     catch
         throw(
             ErrorException(

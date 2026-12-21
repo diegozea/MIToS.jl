@@ -195,7 +195,7 @@ _gettablearray(table::AbstractArray{T,N}) where {T,N} = table
 
 const _DOC_KL_KARG = """
 You can use the keyword argument `background` to set the background distribution. This 
-argument can take an `AbstractArray`, `Probabilities`, or `ContingencyTable` object. The background 
+argument can take an `AbstractArray`, `Probabilities`, or `ContingencyTable` object. The background
 distribution must have the same size and alphabet as the probabilities. The default is the 
 `BLOSUM62_Pi` table. $_DOC_LOG_BASE
 """

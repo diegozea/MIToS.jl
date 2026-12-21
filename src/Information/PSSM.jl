@@ -614,14 +614,14 @@ $(_LOG_BASE_UNITS)
 ```jldoctest
 julia> using MIToS.Information, MIToS.MSA
 
-julia> msa = permutedims(hcat(res\"AC\", res\"AD\", res\"AE\")); # three sequences, two positions
+julia> msa = permutedims(hcat(res"AC", res"AD", res"AE")); # three sequences, two positions
 
 julia> result = position_specific_scoring_matrix(msa; background = ones(20), base = 2);
 
-julia> round(result[res\"A\"[1], 1]; digits = 3)
+julia> round(result[res"A"[1], 1]; digits = 3)
 4.322
 
-julia> score_sequence(result, res\"AC\").used_positions
+julia> score_sequence(result, res"AC").used_positions
 2
 ```
 """
@@ -688,22 +688,22 @@ The result is a [`ProfileScore`](@ref) with `score`, `kind`, `base`, and `used_p
 (count of sequence positions whose residues are present in the alphabet, including
 gaps when the alphabet contains them). For PSSMs
 ([`PositionSpecificScoringMatrix`](@ref)), `score` is the sum of per-position log-odds
-scores (`kind = :log_odds`). For PSPMs ([`PositionSpecificProbabilityMatrix`](@ref)), 
+scores (`kind = :log_odds`). For PSPMs ([`PositionSpecificProbabilityMatrix`](@ref)),
 `score` is the log-likelihood (`kind = :log_likelihood`), computed as the sum of the log
 probabilities of the observed residues under the profile. The `base` is the log base used
 to compute the scores.
 
 $(_LOG_BASE_UNITS)
 
-Useful transformations of the log-likelihood (`score` when `kind == :log_likelihood`) for 
-the sequence under the PSPM (here, `used_positions` is how many positions were scored, and 
+Useful transformations of the log-likelihood (`score` when `kind == :log_likelihood`) for
+the sequence under the PSPM (here, `used_positions` is how many positions were scored, and
 `base` is the log base used to compute the `score`):
 
-- The **Average log-likelihood (per position)** is a length-normalized score you can 
+- The **Average log-likelihood (per position)** is a length-normalized score you can
   compare across sequences of different lengths: `score / used_positions`
-- The **Geometric mean probability (per position)** is a "typical per-position probability" 
+- The **Geometric mean probability (per position)** is a "typical per-position probability"
   derived from the average log-likelihood: `base^(score / used_positions)`
-- The **Likelihood** is the probability of the whole sequence under the PSPM (this may 
+- The **Likelihood** is the probability of the whole sequence under the PSPM (this may
   underflow for long sequences, so prefer using `score`): `base^score`
 
 The sequence must have exactly as many positions as the profile. Matrix inputs must
