@@ -26,6 +26,14 @@ jobs:
           - macOS-latest
         arch:
           - x64
+        # Julia 1.9.4's libopenlibm cannot load on Ubuntu 26.04.
+        exclude:
+          - version: '1.9'
+            os: ubuntu-latest
+        include:
+          - version: '1.9'
+            os: ubuntu-24.04
+            arch: x64
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
