@@ -34,15 +34,7 @@
                     @test isa(data.table, Matrix{String})
                     @test length(data.colnames) >= 3 # Ensure at least 3 columns are present
                     @test size(data.table, 2) == length(data.colnames) # Ensure columns match
-
-                    # The 2026-12-13 Ensembl CSV has only a release comment and a header.
-                    missing_ensembl =
-                        db === dbEnsembl &&
-                        isempty(data.table) &&
-                        GZip.open(csv_file) do io
-                            startswith(readline(io), "#") && countlines(io) == 1
-                        end
-                    @test size(data.table, 1) >= 5 broken = missing_ensembl
+                    @test size(data.table, 1) >= 5 # Ensure at least 5 rows are present
                 end
             end
         end
