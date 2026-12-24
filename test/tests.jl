@@ -12,7 +12,7 @@ using Aqua
 using LinearAlgebra
 using Random
 using Downloads # EachMSA, IO, AlphaFoldDB
-using CodecZlib: GzipCompressor, transcode # EachMSA, Write
+using CodecZlib: GzipCompressor, transcode # EachMSA, DuplicateSequenceIDs, Write
 using TranscodingStreams: NoopStream, TranscodingStream # EachMSA
 import GZip # EachMSA
 using OrderedCollections    # OrderedDict
@@ -52,6 +52,7 @@ end
     include("MSA/GeneralParserMethods.jl")
     include("MSA/IO.jl")
     include("MSA/EachMSA.jl")
+    include("MSA/DuplicateSequenceIDs.jl")
     include("MSA/Write.jl")
     include("MSA/General.jl")
     include("MSA/MSAEditing.jl")

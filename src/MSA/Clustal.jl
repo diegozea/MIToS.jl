@@ -18,8 +18,9 @@ Read one Clustal alignment. Put the next header back in buffered inputs;
 otherwise consume it as with sequential line reading.
 Return sequence names, sequences and annotations.
 """
-function _load_clustal_sequences(io::IO)
+function _load_clustal_sequences(io::IO; fail_on_duplicate_seqnames::Bool = false)
     seqs = OrderedDict{String,String}()
+    block_ids = fail_on_duplicate_seqnames ? Set{String}() : nothing
     conservation = IOBuffer()
     seq_re = r"^(\S+)\s+([A-Za-z.-]+)(?:\s+\d+)?"  # sequence line with optional count
     startidx = 0
@@ -46,10 +47,12 @@ function _load_clustal_sequences(io::IO)
             id = m.captures[1]
             seq = m.captures[2]
             if !in_sequence_block
+                fail_on_duplicate_seqnames && empty!(block_ids)
                 # store positions of the sequence slice to read conservation line
                 startidx = m.offsets[2]
                 endidx = startidx + length(seq) - 1
             end
+            fail_on_duplicate_seqnames && _check_unique_seqname!(block_ids, id)
             if haskey(seqs, id)
                 seqs[id] = seqs[id] * seq
             else
@@ -85,8 +88,12 @@ function _load_sequences(
     io::Union{IO,AbstractString},
     format::Type{Clustal};
     create_annotations::Bool = false,
+    fail_on_duplicate_seqnames::Bool = false,
 )
-    _load_clustal_sequences(io isa AbstractString ? IOBuffer(io) : io)
+    _load_clustal_sequences(
+        io isa AbstractString ? IOBuffer(io) : io;
+        fail_on_duplicate_seqnames = fail_on_duplicate_seqnames,
+    )
 end
 
 function Utils.print_file(
