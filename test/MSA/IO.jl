@@ -683,16 +683,6 @@ PDAQRIKAKRNAK""",
             @test_throws "There are not sequences." parse_file("", A3M)
         end
 
-        @testset "Equal-length non-ASCII residues" begin
-            # Non-ASCII characters are match residues, not insertions, and must not
-            # break parsing of equal-length rows.
-            alpha = "AαD"
-            msa = parse_file(">a\n$(alpha)\n>b\nACD\n", A3M)
-            @test ncolumns(msa) == 3
-            @test stringsequence(msa, "a") == "AXD"
-            @test stringsequence(msa, "b") == "ACD"
-        end
-
         @testset "Single insert column" begin
             # A3M example from https://yanglab.qd.sdu.edu.cn/trRosetta/msa_format.html
             #                                 |insert

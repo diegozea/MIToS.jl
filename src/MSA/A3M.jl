@@ -1,38 +1,32 @@
 struct A3M <: MSAFormat end
 struct A2M <: MSAFormat end
 
-# A3M insertions are ASCII lowercase letters or dots. Other characters, including
-# non-ASCII residues, stay in match columns.
-_is_a3m_insert(res::Char) = ('a' <= res <= 'z') || res == '.'
-
 function _add_insert_gaps!(SEQS)
     isempty(SEQS) && return SEQS
-    # Work on characters so multibyte residues are not split by byte indexing.
-    chars = collect.(SEQS)
-    seq_len = length.(chars)
+    seq_len = length.(SEQS)
     ncol = maximum(seq_len)
     j = 1
     is_insert = false
     while j <= ncol
-        for i = 1:length(chars)
+        for i = 1:length(SEQS)
             if j <= seq_len[i]
-                res = chars[i][j]
-                if _is_a3m_insert(res)
+                res = SEQS[i][j]
+                if islowercase(res) || res == '.'
                     is_insert = true
                     break
                 end
             end
         end
         if is_insert
-            for i = 1:length(chars)
-                seq = chars[i]
+            for i = 1:length(SEQS)
+                seq = SEQS[i]
                 if j > seq_len[i]
-                    push!(chars[i], '.')
+                    SEQS[i] = seq * "."
                     seq_len[i] += 1
                 else
                     res = seq[j]
                     if isuppercase(res) || res == '-'
-                        insert!(chars[i], j, '.')
+                        SEQS[i] = seq[1:(j-1)] * "." * seq[j:end]
                         seq_len[i] += 1
                     end
                 end
@@ -41,9 +35,6 @@ function _add_insert_gaps!(SEQS)
         end
         is_insert = false
         j += 1
-    end
-    for i in eachindex(SEQS)
-        SEQS[i] = String(chars[i])
     end
     SEQS
 end
