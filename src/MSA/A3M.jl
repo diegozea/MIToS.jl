@@ -1,40 +1,75 @@
 struct A3M <: MSAFormat end
 struct A2M <: MSAFormat end
 
+# A3M sequences are ASCII: insertions are lowercase letters or dots.
+@inline _a3m_insert_byte(b::UInt8) = (b == UInt8('.')) || (UInt8('a') <= b <= UInt8('z'))
+@inline _a3m_match_byte(b::UInt8) = (b == UInt8('-')) || (UInt8('A') <= b <= UInt8('Z'))
+
+function _a3m_has_insert_residues(SEQS)
+    for seq in SEQS
+        for b in codeunits(seq)
+            _a3m_insert_byte(b) && return true
+        end
+    end
+    false
+end
+
 function _add_insert_gaps!(SEQS)
     isempty(SEQS) && return SEQS
-    seq_len = length.(SEQS)
-    ncol = maximum(seq_len)
-    j = 1
-    is_insert = false
-    while j <= ncol
-        for i = 1:length(SEQS)
-            if j <= seq_len[i]
-                res = SEQS[i][j]
-                if islowercase(res) || res == '.'
+    # No lowercase letters or dots means no insert columns to expand.
+    _a3m_has_insert_residues(SEQS) || return SEQS
+
+    nseq = length(SEQS)
+    cursor = ones(Int, nseq)
+    seq_len = Vector{Int}(undef, nseq)
+    outs = Vector{Vector{UInt8}}(undef, nseq)
+    for i = 1:nseq
+        seq_len[i] = ncodeunits(SEQS[i])
+        outs[i] = Vector{UInt8}()
+        sizehint!(outs[i], seq_len[i])
+    end
+
+    # Walk alignment columns left to right and append each output byte once.
+    while true
+        any_alive = false
+        is_insert = false
+        for i = 1:nseq
+            if cursor[i] <= seq_len[i]
+                any_alive = true
+                if _a3m_insert_byte(codeunits(SEQS[i])[cursor[i]])
                     is_insert = true
                     break
                 end
             end
         end
+        any_alive || break
+
         if is_insert
-            for i = 1:length(SEQS)
-                seq = SEQS[i]
-                if j > seq_len[i]
-                    SEQS[i] = seq * "."
-                    seq_len[i] += 1
+            for i = 1:nseq
+                if cursor[i] > seq_len[i]
+                    push!(outs[i], UInt8('.'))
                 else
-                    res = seq[j]
-                    if isuppercase(res) || res == '-'
-                        SEQS[i] = seq[1:(j-1)] * "." * seq[j:end]
-                        seq_len[i] += 1
+                    b = codeunits(SEQS[i])[cursor[i]]
+                    if _a3m_match_byte(b)
+                        push!(outs[i], UInt8('.'))
+                    else
+                        push!(outs[i], b)
+                        cursor[i] += 1
                     end
                 end
             end
-            ncol = maximum(seq_len)
+        else
+            for i = 1:nseq
+                if cursor[i] <= seq_len[i]
+                    push!(outs[i], codeunits(SEQS[i])[cursor[i]])
+                    cursor[i] += 1
+                end
+            end
         end
-        is_insert = false
-        j += 1
+    end
+
+    for i = 1:nseq
+        SEQS[i] = String(outs[i])
     end
     SEQS
 end
