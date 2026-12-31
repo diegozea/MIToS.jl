@@ -1,31 +1,38 @@
 struct A3M <: MSAFormat end
 struct A2M <: MSAFormat end
 
+# A3M insertions are ASCII lowercase letters or dots. Other characters, including
+# non-ASCII residues, stay in match columns.
+_is_a3m_insert(res::Char) = ('a' <= res <= 'z') || res == '.'
+
 function _add_insert_gaps!(SEQS)
-    seq_len = length.(SEQS)
+    isempty(SEQS) && return SEQS
+    # Work on characters so multibyte residues are not split by byte indexing.
+    chars = collect.(SEQS)
+    seq_len = length.(chars)
     ncol = maximum(seq_len)
     j = 1
     is_insert = false
     while j <= ncol
-        for i = 1:length(SEQS)
+        for i = 1:length(chars)
             if j <= seq_len[i]
-                res = SEQS[i][j]
-                if islowercase(res) || res == '.'
+                res = chars[i][j]
+                if _is_a3m_insert(res)
                     is_insert = true
                     break
                 end
             end
         end
         if is_insert
-            for i = 1:length(SEQS)
-                seq = SEQS[i]
+            for i = 1:length(chars)
+                seq = chars[i]
                 if j > seq_len[i]
-                    SEQS[i] = seq * "."
+                    push!(chars[i], '.')
                     seq_len[i] += 1
                 else
                     res = seq[j]
                     if isuppercase(res) || res == '-'
-                        SEQS[i] = seq[1:(j-1)] * "." * seq[j:end]
+                        insert!(chars[i], j, '.')
                         seq_len[i] += 1
                     end
                 end
@@ -34,6 +41,9 @@ function _add_insert_gaps!(SEQS)
         end
         is_insert = false
         j += 1
+    end
+    for i in eachindex(SEQS)
+        SEQS[i] = String(chars[i])
     end
     SEQS
 end
@@ -45,11 +55,9 @@ function _load_sequences(
 )
     IDS, SEQS = _pre_readfasta(io)
     _check_seq_and_id_number(IDS, SEQS)
-    try
-        _check_seq_len(IDS, SEQS)
-    catch
-        SEQS = _add_insert_gaps!(SEQS)
-    end
+    # Equal-length rows can still place insertions in different columns, so always
+    # expand insert gaps. Length checks after loading catch remaining mismatches.
+    SEQS = _add_insert_gaps!(SEQS)
     annot = Annotations()
     _disambiguate_seqnames!(IDS, annot)
     return IDS, SEQS, annot

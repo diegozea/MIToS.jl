@@ -662,6 +662,37 @@ PDAQRIKAKRNAK""",
                   ["MAgg.LLI", "MAgggLLI", "MAg..LLI", "MA...LLI"]
         end
 
+        @testset "Insertions in different columns" begin
+            # Equal-length A3M rows can still place insertions after different match
+            # residues. The reader must expand those insert columns so keepinserts
+            # and A3M output preserve each insertion position.
+            input = ">a\nAcCD\n>b\nACdD\n"
+            msa = parse_file(IOBuffer(input), A3M; keepinserts = true)
+            @test ncolumns(msa) == 5
+            @test sprint(print_file, msa, A3M) == ">a\nAcCD\n>b\nACdD\n"
+
+            # Without keepinserts, insert columns become gaps and are removed.
+            msa_without_inserts = parse_file(IOBuffer(input), A3M)
+            @test ncolumns(msa_without_inserts) == 3
+            @test stringsequence(msa_without_inserts, "a") == "ACD"
+            @test stringsequence(msa_without_inserts, "b") == "ACD"
+        end
+
+        @testset "Empty input" begin
+            # A string with no sequences should keep the existing empty-alignment error.
+            @test_throws "There are not sequences." parse_file("", A3M)
+        end
+
+        @testset "Equal-length non-ASCII residues" begin
+            # Non-ASCII characters are match residues, not insertions, and must not
+            # break parsing of equal-length rows.
+            alpha = "AαD"
+            msa = parse_file(">a\n$(alpha)\n>b\nACD\n", A3M)
+            @test ncolumns(msa) == 3
+            @test stringsequence(msa, "a") == "AXD"
+            @test stringsequence(msa, "b") == "ACD"
+        end
+
         @testset "Single insert column" begin
             # A3M example from https://yanglab.qd.sdu.edu.cn/trRosetta/msa_format.html
             #                                 |insert
